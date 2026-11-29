@@ -5,7 +5,7 @@
 
 import * as fs from 'fs';
 import { exec, execFile } from 'child_process';
-import { app, BrowserWindow, clipboard, contentTracing, Display, Menu, MessageBoxOptions, MessageBoxReturnValue, Notification, OpenDevToolsOptions, OpenDialogOptions, OpenDialogReturnValue, powerMonitor, powerSaveBlocker, SaveDialogOptions, SaveDialogReturnValue, screen, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, contentTracing, Display, Menu, MessageBoxOptions, MessageBoxReturnValue, Notification, OpenDevToolsOptions, OpenDialogOptions, OpenDialogReturnValue, powerMonitor, powerSaveBlocker, SaveDialogOptions, SaveDialogReturnValue, screen, shell, systemPreferences, webContents } from 'electron';
 import { arch, cpus, freemem, loadavg, platform, release, totalmem, type } from 'os';
 import { promisify } from 'util';
 import { memoize } from '../../../base/common/decorators.js';
@@ -998,9 +998,31 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 
 	//#region Clipboard
 
+	// Vacha: Electron 45 made the clipboard asynchronous and dropped the per-format helpers
+	// (readImage, readBuffer, readFindText...). Custom formats go through
+	// 'electron application/osclipboard;format="..."', the macOS find pasteboard through
+	// 'electron application/findtext', and the Linux selection through clipboard.selection.
+
+	private clipboardFor(type?: 'selection' | 'clipboard') {
+		return type === 'selection' && isLinux ? clipboard.selection : clipboard;
+	}
+
+	private static rawFormat(format: string): string {
+		return `electron application/osclipboard;format="${format}"`;
+	}
+
+	private async readClipboardType(mimeType: string): Promise<Blob | undefined> {
+		for (const item of await clipboard.read()) {
+			if (item.types.includes(mimeType)) {
+				return item.getType(mimeType) as Promise<Blob>;
+			}
+		}
+		return undefined;
+	}
+
 	async readClipboardText(windowId: number | undefined, type?: 'selection' | 'clipboard'): Promise<string> {
 		this.logService.trace(`readClipboardText in window ${windowId} with type:`, type);
-		const clipboardText = clipboard.readText(type);
+		const clipboardText = await this.clipboardFor(type).readText();
 		this.logService.trace(`clipboardText.length :`, clipboardText.length);
 		return clipboardText;
 	}
@@ -1012,31 +1034,52 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 	}
 
 	async readImage(): Promise<Uint8Array> {
-		return clipboard.readImage().toPNG();
+		const image = await this.readClipboardType('image/png');
+		return image ? new Uint8Array(await image.arrayBuffer()) : new Uint8Array(0);
 	}
 
 	async writeClipboardText(windowId: number | undefined, text: string, type?: 'selection' | 'clipboard'): Promise<void> {
-		return clipboard.writeText(text, type);
+		return this.clipboardFor(type).writeText(text);
 	}
 
 	async readClipboardFindText(windowId: number | undefined,): Promise<string> {
-		return clipboard.readFindText();
+		if (!isMacintosh) {
+			return ''; // the find pasteboard is macOS only
+		}
+		const findText = await this.readClipboardType('electron application/findtext');
+		return findText ? findText.text() : '';
 	}
 
 	async writeClipboardFindText(windowId: number | undefined, text: string): Promise<void> {
-		return clipboard.writeFindText(text);
+		if (!isMacintosh) {
+			return;
+		}
+		return clipboard.write([new ClipboardItem({ 'electron application/findtext': text })]);
 	}
 
 	async writeClipboardBuffer(windowId: number | undefined, format: string, buffer: VSBuffer, type?: 'selection' | 'clipboard'): Promise<void> {
-		return clipboard.writeBuffer(format, Buffer.from(buffer.buffer), type);
+		const data = new Blob([buffer.buffer as Uint8Array<ArrayBuffer>]);
+		return this.clipboardFor(type).write([new ClipboardItem({ [NativeHostMainService.rawFormat(format)]: data })]);
 	}
 
 	async readClipboardBuffer(windowId: number | undefined, format: string): Promise<VSBuffer> {
-		return VSBuffer.wrap(clipboard.readBuffer(format));
+		const rawFormat = NativeHostMainService.rawFormat(format);
+		if (!await clipboard.has(rawFormat)) {
+			return VSBuffer.alloc(0);
+		}
+		for (const item of await clipboard.read()) {
+			try {
+				const data = await item.getType(rawFormat) as Blob;
+				return VSBuffer.wrap(new Uint8Array(await data.arrayBuffer()));
+			} catch {
+				// not on this item
+			}
+		}
+		return VSBuffer.alloc(0);
 	}
 
 	async hasClipboard(windowId: number | undefined, format: string, type?: 'selection' | 'clipboard'): Promise<boolean> {
-		return clipboard.has(format, type);
+		return this.clipboardFor(type).has(NativeHostMainService.rawFormat(format));
 	}
 
 	//#endregion
@@ -1292,7 +1335,8 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 		}
 
 		if (options?.enableHeapProfiling) {
-			await contentTracing.enableHeapProfiling();
+			// Vacha: Electron 45 removed contentTracing.enableHeapProfiling(); the memory-infra
+			// category and the periodic detailed dumps below still record the heap.
 			await contentTracing.startRecording({
 				recording_mode: 'record-until-full',
 				included_categories: categories.split(','),
@@ -1321,7 +1365,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 
 		this._isTracing = false;
 
-		const path = await contentTracing.stopRecording(`${randomPath(this.environmentMainService.userHome.fsPath, this.productService.applicationName)}.trace.txt`);
+		const path = await contentTracing.stopRecording(`${randomPath(this.environmentMainService.userHome.fsPath, this.productService.applicationName)}.pftrace`);
 
 		// Inform user to report an issue
 		await this.dialogMainService.showMessageBox({

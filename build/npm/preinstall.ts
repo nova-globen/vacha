@@ -187,6 +187,10 @@ function getLocalHeaderPath(target: string): string | undefined {
 }
 
 function getHeaderInfo(rcFile: string): { disturl: string; target: string } | undefined {
+	// Vacha: remote/ (the server) is gone, and with it remote/.npmrc
+	if (!fs.existsSync(rcFile)) {
+		return undefined;
+	}
 	const lines = fs.readFileSync(rcFile, 'utf8').split(/\r\n|\n/g);
 	let disturl: string | undefined;
 	let target: string | undefined;

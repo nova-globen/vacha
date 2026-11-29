@@ -6,7 +6,7 @@
 import './media/multieditortabscontrol.css';
 import { isLinux, isMacintosh, isWindows } from '../../../../base/common/platform.js';
 import { shorten } from '../../../../base/common/labels.js';
-import { EditorResourceAccessor, Verbosity, IEditorPartOptions, SideBySideEditor, DEFAULT_EDITOR_ASSOCIATION, EditorInputCapabilities, IUntypedEditorInput, preventEditorClose, EditorCloseMethod, EditorsOrder, IToolbarActions } from '../../../common/editor.js';
+import { EditorResourceAccessor, Verbosity, IEditorPartOptions, SideBySideEditor, EditorInputCapabilities, IUntypedEditorInput, preventEditorClose, EditorCloseMethod, EditorsOrder, IToolbarActions } from '../../../common/editor.js';
 import { EditorInput } from '../../../common/editor/editorInput.js';
 import { computeEditorAriaLabel } from '../../editor.js';
 import { StandardKeyboardEvent } from '../../../../base/browser/keyboardEvent.js';
@@ -17,6 +17,7 @@ import { ResourceLabels, IResourceLabel, DEFAULT_LABELS_CONTAINER } from '../../
 import { ActionBar } from '../../../../base/browser/ui/actionbar/actionbar.js';
 import { DropdownMenuActionViewItem } from '../../../../base/browser/ui/dropdown/dropdownActionViewItem.js';
 import { IContextMenuService } from '../../../../platform/contextview/browser/contextView.js';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { IKeybindingService } from '../../../../platform/keybinding/common/keybinding.js';
 import { IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
@@ -372,14 +373,10 @@ export class MultiEditorTabsControl extends EditorTabsControl {
 
 				EventHelper.stop(e);
 
-				this.editorService.openEditor({
-					resource: undefined,
-					options: {
-						pinned: true,
-						index: this.groupView.count, // always at the end
-						override: DEFAULT_EDITOR_ASSOCIATION.id
-					}
-				}, this.groupView.id);
+				// Vacha: a new file asks what to create, as Ctrl+N does, in this group.
+				// After the click has settled, so the group taking focus does not take it from the prompt.
+				this.groupsView.activateGroup(this.groupView);
+				setTimeout(() => this.instantiationService.invokeFunction(accessor => accessor.get(ICommandService).executeCommand('workbench.action.files.newUntitledFile')), 50);
 			}));
 		}
 

@@ -117,6 +117,8 @@ Root: HKCU; Subkey: "Software\Classes\*\shell\Vacha\command"; ValueType: string;
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ShimExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Vacha"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ShimExe}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppIcon}"
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ShimExe}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ShimExe}"" ""%1"""
+; Vacha in "Open with" for every file, including unknown types and files without an extension
+Root: HKCU; Subkey: "Software\Classes\*\OpenWithList\{#ShimExe}"; Flags: uninsdeletekey
 
 ; claim the plain-text types by default (code formats are deliberately left alone)
 Root: HKCU; Subkey: "Software\Classes\.txt"; ValueType: string; ValueName: ""; ValueData: "Vacha.txt"; Tasks: associatetext; Flags: uninsdeletevalue

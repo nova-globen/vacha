@@ -7,7 +7,7 @@ import { Emitter, Event } from '../../../base/common/event.js';
 import { Disposable, DisposableMap } from '../../../base/common/lifecycle.js';
 import { VSBuffer } from '../../../base/common/buffer.js';
 import { IBrowserViewBounds, IBrowserViewState, IBrowserViewService, IBrowserViewCaptureScreenshotOptions, IBrowserViewFindInPageOptions, BrowserViewCommandId, IBrowserViewOwner, IBrowserViewInfo, IBrowserViewCreatedEvent, IBrowserViewOpenOptions, IBrowserViewCreateOptions, IBrowserViewWindowConfiguration, IBrowserDeviceProfile } from '../common/browserView.js';
-import { clipboard, Menu, MenuItem } from 'electron';
+import { clipboard, ClipboardItem, Menu, MenuItem } from 'electron';
 import { IEnvironmentMainService } from '../../environment/electron-main/environmentMainService.js';
 import { createDecorator, IInstantiationService } from '../../instantiation/common/instantiation.js';
 import { BrowserView } from './browserView.js';
@@ -523,10 +523,11 @@ export class BrowserViewMainService extends Disposable implements IBrowserViewMa
 			menu.append(new MenuItem({
 				label: localize('browser.contextMenu.copyLink', 'Copy Link'),
 				click: () => {
-					clipboard.write({
-						text: params.linkURL,
-						html: `<a href="${encodeURI(params.linkURL)}">${htmlAttributeEncodeValue(params.linkText || params.linkURL)}</a>`
-					});
+					// Vacha: Electron 45's clipboard takes ClipboardItems and is asynchronous
+					void clipboard.write([new ClipboardItem({
+						'text/plain': params.linkURL,
+						'text/html': `<a href="${encodeURI(params.linkURL)}">${htmlAttributeEncodeValue(params.linkText || params.linkURL)}</a>`
+					})]);
 				}
 			}));
 		}
@@ -552,7 +553,7 @@ export class BrowserViewMainService extends Disposable implements IBrowserViewMa
 			}));
 			menu.append(new MenuItem({
 				label: localize('browser.contextMenu.copyImageUrl', 'Copy Image URL'),
-				click: () => { clipboard.writeText(params.srcURL!); }
+				click: () => { void clipboard.writeText(params.srcURL!); }
 			}));
 		}
 

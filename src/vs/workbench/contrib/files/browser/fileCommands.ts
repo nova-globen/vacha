@@ -47,6 +47,7 @@ import { IFileDialogService } from '../../../../platform/dialogs/common/dialogs.
 import { OpenEditorsView } from './views/openEditorsView.js';
 import { ExplorerView } from './views/explorerView.js';
 import { IListService } from '../../../../platform/list/browser/listService.js';
+import { promptForNewFile } from '../../vacha/browser/newFile.contribution.js';
 
 export const openWindowCommand = (accessor: ServicesAccessor, toOpen: IWindowOpenable[], options?: IOpenWindowOptions) => {
 	if (Array.isArray(toOpen)) {
@@ -557,6 +558,11 @@ KeybindingsRegistry.registerCommandAndKeybindingRule({
 		]
 	},
 	handler: async (accessor, args?: { languageId?: string; viewType?: string }) => {
+		// Vacha: with no language or editor type given, ask what to create (Esc: as before).
+		if (!args?.languageId && !args?.viewType) {
+			return promptForNewFile(accessor);
+		}
+
 		const editorService = accessor.get(IEditorService);
 
 		await editorService.openEditor({

@@ -1,0 +1,86 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.vacha-csv {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	outline: none;
+	background: var(--vscode-editor-background);
+	color: var(--vscode-editor-foreground);
+	font-family: var(--vscode-editor-font-family);
+	font-size: 12px;
+}
+
+.vacha-csv-bar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex: none;
+	padding: 4px 10px;
+	color: var(--vscode-descriptionForeground);
+	font-family: var(--vscode-font-family);
+	border-bottom: 1px solid var(--vscode-editorGroup-border, transparent);
+}
+
+.vacha-csv-option {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}
+
+.vacha-csv-header {
+	flex: none;
+	overflow: hidden;
+	font-weight: 600;
+	background: var(--vscode-editorWidget-background);
+	border-bottom: 1px solid var(--vscode-editorGroup-border, transparent);
+}
+
+.vacha-csv-body {
+	position: relative;
+	flex: 1;
+	overflow: auto;
+	outline: none;
+}
+
+.vacha-csv-spacer {
+	position: relative;
+}
+
+.vacha-csv-row {
+	display: flex;
+	height: 22px;
+	line-height: 22px;
+}
+
+.vacha-csv-rows .vacha-csv-row {
+	position: absolute;
+	left: 0;
+}
+
+.vacha-csv-rows .vacha-csv-row:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.vacha-csv-cell {
+	flex: none;
+	box-sizing: border-box;
+	padding: 0 6px;
+	overflow: hidden;
+	white-space: pre;
+	text-overflow: ellipsis;
+	border-right: 1px solid var(--vscode-editorIndentGuide-background1, rgba(128, 128, 128, 0.2));
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.vacha-csv-num {
+	text-align: right;
+	color: var(--vscode-editorLineNumber-foreground);
+	user-select: none;
+	-webkit-user-select: none;
+}

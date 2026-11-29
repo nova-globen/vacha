@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import './media/markdownPreview.css';
 import * as dom from '../../../../base/browser/dom.js';
 import { renderMarkdown } from '../../../../base/browser/markdownRenderer.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
@@ -16,6 +17,8 @@ import { URI } from '../../../../base/common/uri.js';
 import { EditorContextKeys } from '../../../../editor/common/editorContextKeys.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { ConfigurationTarget, IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { ConfigurationScope, Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { IEditorOptions } from '../../../../platform/editor/common/editor.js';
 import { IFileService } from '../../../../platform/files/common/files.js';
@@ -37,6 +40,13 @@ import { IEditorService } from '../../../services/editor/common/editorService.js
 
 const MARKDOWN_PREVIEW_EDITOR_ID = 'workbench.editor.tondMarkdownPreview';
 const MARKDOWN_PREVIEW_INPUT_ID = 'workbench.input.tondMarkdownPreview';
+
+// Vacha: remote images are blocked until the reader asks for them. Loading one tells its server
+// the reader's IP address and that the file was opened (a tracking pixel).
+const LOAD_REMOTE_IMAGES_SETTING = 'markdownPreview.loadRemoteImages';
+
+/** Files whose remote images the reader chose to load, for this session */
+const remoteImagesAllowedFor = new Set<string>();
 
 class MarkdownPreviewInput extends EditorInput {
 
@@ -82,8 +92,15 @@ class MarkdownPreviewEditorPane extends EditorPane {
 		@IStorageService storageService: IStorageService,
 		@IFileService private readonly fileService: IFileService,
 		@IOpenerService private readonly openerService: IOpenerService,
+		@IConfigurationService private readonly configurationService: IConfigurationService,
 	) {
 		super(MarkdownPreviewEditorPane.ID, group, telemetryService, themeService, storageService);
+
+		this._register(this.configurationService.onDidChangeConfiguration(e => {
+			if (e.affectsConfiguration(LOAD_REMOTE_IMAGES_SETTING) && this.input instanceof MarkdownPreviewInput) {
+				this.render(this.input.resource, CancellationToken.None);
+			}
+		}));
 	}
 
 	protected createEditor(parent: HTMLElement): void {
@@ -126,11 +143,67 @@ class MarkdownPreviewEditorPane extends EditorPane {
 
 		this.contentDisposables.clear();
 		dom.clearNode(this.contentElement);
-		const rendered = renderMarkdown(new MarkdownString(content.value.toString(), { supportHtml: false, isTrusted: false }), {
-			actionHandler: (linkContent: string) => { this.openerService.open(linkContent, { allowCommands: false }); }
+
+		// Local files and data: images always load; anything else only when the reader allowed it
+		const loadRemote = this.configurationService.getValue<boolean>(LOAD_REMOTE_IMAGES_SETTING) === true || remoteImagesAllowedFor.has(resource.toString());
+		let blocked = false;
+		const markdown = new MarkdownString(content.value.toString(), { supportHtml: false, isTrusted: false });
+		markdown.baseUri = resource; // relative image paths and links are next to the file
+		const rendered = renderMarkdown(markdown, {
+			actionHandler: (linkContent: string) => { this.openerService.open(linkContent, { allowCommands: false }); },
+			sanitizerConfig: {
+				remoteImageIsAllowed: () => {
+					if (!loadRemote) {
+						blocked = true;
+					}
+					return loadRemote;
+				}
+			}
 		});
 		this.contentDisposables.add(rendered);
+
+		if (blocked) {
+			this.contentElement.appendChild(this.createRemoteImagesBar(resource));
+			// a refused image has lost its source: show its description in its place
+			const refused: Element[] = [];
+			const collect = (element: Element) => {
+				for (const child of Array.from(element.children)) {
+					if (child.tagName === 'IMG' && !child.hasAttribute('src')) {
+						refused.push(child);
+					} else {
+						collect(child);
+					}
+				}
+			};
+			collect(rendered.element);
+			for (const img of refused) {
+				const alt = img.getAttribute('alt')?.trim();
+				const placeholder = dom.$('span.vacha-md-blocked-image', { title: localize('blockedImageTitle', "Remote image, blocked") });
+				placeholder.textContent = alt ? localize('blockedImageAlt', "Image: {0}", alt) : localize('blockedImage', "Image");
+				img.replaceWith(placeholder);
+			}
+		}
 		this.contentElement.appendChild(rendered.element);
+	}
+
+	private createRemoteImagesBar(resource: URI): HTMLElement {
+		const bar = dom.$('.vacha-md-remote-bar', { role: 'status' });
+		dom.append(bar, dom.$('span', undefined, localize('remoteImagesBlocked', "Remote images are blocked: loading them would tell their servers that you opened this file.")));
+
+		const loadOnce = dom.append(bar, dom.$<HTMLButtonElement>('button.vacha-md-remote-action', { type: 'button' }, localize('loadRemoteImages', "Load images")));
+		loadOnce.title = localize('loadRemoteImagesTitle', "Load the remote images of this file until Vacha closes");
+		this.contentDisposables.add(dom.addDisposableListener(loadOnce, dom.EventType.CLICK, () => {
+			remoteImagesAllowedFor.add(resource.toString());
+			this.render(resource, CancellationToken.None);
+		}));
+
+		const always = dom.append(bar, dom.$<HTMLButtonElement>('button.vacha-md-remote-action', { type: 'button' }, localize('alwaysLoadRemoteImages', "Always load remote images")));
+		always.title = localize('alwaysLoadRemoteImagesTitle', "Turn on the setting {0}", LOAD_REMOTE_IMAGES_SETTING);
+		this.contentDisposables.add(dom.addDisposableListener(always, dom.EventType.CLICK, () => {
+			this.configurationService.updateValue(LOAD_REMOTE_IMAGES_SETTING, true, ConfigurationTarget.USER);
+		}));
+
+		return bar;
 	}
 
 	override focus(): void {
@@ -259,3 +332,20 @@ Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane
 );
 
 Registry.as<IEditorFactoryRegistry>(EditorExtensions.EditorFactory).registerEditorSerializer(MarkdownPreviewInput.ID, MarkdownPreviewInputSerializer);
+
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
+	id: 'markdownPreview',
+	order: 100,
+	title: localize('markdownPreviewConfigurationTitle', "Markdown Preview"),
+	type: 'object',
+	properties: {
+		[LOAD_REMOTE_IMAGES_SETTING]: {
+			type: 'boolean',
+			default: false,
+			// only the user's own settings: a folder's .vscode/settings.json or a .code-workspace file must never turn it on
+			scope: ConfigurationScope.APPLICATION,
+			restricted: true,
+			markdownDescription: localize('loadRemoteImagesSetting', "Load images from the internet in the Markdown preview. Off by default: loading a remote image tells its server your IP address and that you opened the file. Images on your PC always load.")
+		}
+	}
+});

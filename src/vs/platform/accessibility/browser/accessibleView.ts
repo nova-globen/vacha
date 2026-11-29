@@ -9,7 +9,7 @@ import { IPickerQuickAccessItem } from '../../quickinput/browser/pickerQuickAcce
 import { Event } from '../../../base/common/event.js';
 import { IAction } from '../../../base/common/actions.js';
 import { IQuickPickItem } from '../../quickinput/common/quickInput.js';
-import { IDisposable, Disposable } from '../../../base/common/lifecycle.js';
+import { IDisposable, Disposable, toDisposable } from '../../../base/common/lifecycle.js';
 
 export const IAccessibleViewService = createDecorator<IAccessibleViewService>('accessibleViewService');
 
@@ -164,13 +164,16 @@ export type AccesibleViewContentProvider = AccessibleContentProvider | Extension
 
 export class AccessibleContentProvider extends Disposable implements IAccessibleViewContentProvider {
 
+	/** Releases caller-owned state on teardown, including context-view replacement without onClose. */
+	onDispose?: () => void;
+
 	constructor(
 		public id: AccessibleViewProviderId,
 		public options: IAccessibleViewOptions,
 		public provideContent: () => string,
 		public onClose: () => void,
 		public verbositySettingKey: string,
-		public onOpen?: () => void,
+		public onOpen?: () => IDisposable | void,
 		public actions?: IAction[],
 		public provideNextContent?: () => string | undefined,
 		public providePreviousContent?: () => string | undefined,
@@ -180,6 +183,7 @@ export class AccessibleContentProvider extends Disposable implements IAccessible
 		public onDidRequestClearLastProvider?: Event<AccessibleViewProviderId>,
 	) {
 		super();
+		this._register(toDisposable(() => this.onDispose?.()));
 	}
 }
 
@@ -218,7 +222,8 @@ export interface IBasicContentProvider extends IDisposable {
 	options: IAccessibleViewOptions;
 	onClose(): void;
 	provideContent(): string;
-	onOpen?(): void;
+	/** May return resources that are released when this showing of the view ends. */
+	onOpen?(): IDisposable | void;
 	actions?: IAction[];
 	providePreviousContent?(): void;
 	provideNextContent?(): void;

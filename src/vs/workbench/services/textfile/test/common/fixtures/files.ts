@@ -69,7 +69,9 @@ fixtures['index.html'] = Uint8Array.from([
 ]);
 
 // This file is determined to be Windows-1252 unless candidateDetectEncoding is set
-fixtures['some.shiftjis.1.txt'] = Uint8Array.from([82, 177, 82, 241, 82, 201, 82, 191, 82, 205]);
+// Vacha: こんにちは in Shift JIS. The lead byte is 0x82; upstream wrote decimal 82 ('R'), which is no Shift JIS at all,
+// and which jschardet 4 rightly matches to no candidate (jschardet 3 forced SHIFT_JIS at confidence 0.01)
+fixtures['some.shiftjis.1.txt'] = Uint8Array.from([0x82, 177, 0x82, 241, 0x82, 201, 0x82, 191, 0x82, 205]);
 
 const lorem = getLorem();
 

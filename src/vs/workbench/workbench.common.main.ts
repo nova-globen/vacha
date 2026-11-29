@@ -214,6 +214,12 @@ import './contrib/vacha/browser/sidebarClose.contribution.js';
 // Update check against the Vacha release manifest
 import './contrib/vacha/browser/updateCheck.contribution.js';
 
+// New Text File asks for an extension, name or path; paste with no file open opens a new file
+import './contrib/vacha/browser/newFile.contribution.js';
+
+// CSV / TSV preview as a table
+import './contrib/vacha/browser/csvPreview.contribution.js';
+
 // Preferences (Settings UI — the editor pane, menus, and the services its
 // search and header inject; both AI/chat services are inert in this fork)
 import './services/aiSettingsSearch/common/aiSettingsSearchService.js';

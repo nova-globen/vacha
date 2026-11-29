@@ -145,7 +145,7 @@ Write-Host "   reported version: $reported"
 # dependencies, plus the forwarder shim, which has no crate dependencies
 Write-Host '-- SBOM (CycloneDX)' -ForegroundColor Cyan
 $sbomPath = Join-Path $repoRoot "dist\Vacha-$version-sbom.cdx.json"
-npx --yes '@cyclonedx/cyclonedx-npm@6.0.1' --omit dev --output-format JSON --output-file $sbomPath
+npx --yes '@cyclonedx/cyclonedx-npm@7.0.1' --omit dev --output-format JSON --output-file $sbomPath
 if ($LASTEXITCODE -ne 0) { throw 'SBOM generation failed' }
 $sbom = Get-Content $sbomPath -Raw | ConvertFrom-Json
 $sbom.metadata.component.name = 'Vacha'

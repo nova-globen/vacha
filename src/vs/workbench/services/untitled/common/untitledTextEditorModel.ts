@@ -6,6 +6,7 @@
 import { ISaveOptions } from '../../../common/editor.js';
 import { BaseTextEditorModel } from '../../../common/editor/textEditorModel.js';
 import { URI } from '../../../../base/common/uri.js';
+import { basename } from '../../../../base/common/resources.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
 import { IModelService } from '../../../../editor/common/services/model.js';
 import { Event, Emitter } from '../../../../base/common/event.js';
@@ -125,7 +126,9 @@ export class UntitledTextEditorModel extends BaseTextEditorModel implements IUnt
 		// Take name from first line if present and only if
 		// we have no associated file path. In that case we
 		// prefer the file name as title.
-		if (this.configuredLabelFormat === 'content' && !this.hasAssociatedFilePath && this.cachedModelFirstLineWords) {
+		// Vacha: only for the automatic names (Untitled-1): a name the user gave
+		// in the New File prompt (notes.md, Untitled-1.zzq) stays, also on save.
+		if (this.configuredLabelFormat === 'content' && !this.hasAssociatedFilePath && this.cachedModelFirstLineWords && /^Untitled-\d+$/.test(basename(this.resource))) {
 			return this.cachedModelFirstLineWords;
 		}
 

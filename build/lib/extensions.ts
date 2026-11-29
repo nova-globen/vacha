@@ -137,7 +137,7 @@ function fromLocalNormal(extensionPath: string): Stream {
 					path: filePath,
 					stat: fs.statSync(filePath),
 					base: extensionPath,
-					contents: fs.createReadStream(filePath)
+					contents: fs.readFileSync(filePath) // Vacha: a buffer; with gulp 5 and vinyl 3.0.1, streamed contents of large files never ended and the build stalled
 				}));
 
 			es.readArray(files).pipe(result);
@@ -208,7 +208,7 @@ function fromLocalEsbuild(extensionPath: string, esbuildConfigFileName: string):
 				path: filePath,
 				stat: fs.statSync(filePath),
 				base: extensionPath,
-				contents: fs.createReadStream(filePath)
+				contents: fs.readFileSync(filePath) // Vacha: a buffer; with gulp 5 and vinyl 3.0.1, streamed contents of large files never ended and the build stalled
 			}));
 
 		es.readArray(files).pipe(result);

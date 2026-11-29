@@ -338,7 +338,7 @@ async function guessEncodingByBuffer(buffer: VSBuffer, candidateGuessEncodings?:
 		}
 	}
 
-	let guessed: { encoding: string | undefined } | undefined;
+	let guessed: { encoding: string | null | undefined } | undefined; // jschardet 4 reports no guess as null
 	try {
 		guessed = jschardet.detect(binaryString, candidateGuessEncodings ? { detectEncodings: candidateGuessEncodings } : undefined);
 	} catch (error) {
@@ -359,7 +359,10 @@ async function guessEncodingByBuffer(buffer: VSBuffer, candidateGuessEncodings?:
 
 const JSCHARDET_TO_ICONV_ENCODINGS: { [name: string]: string } = {
 	'ibm866': 'cp866',
-	'big5': 'cp950'
+	'big5': 'cp950',
+	// Vacha: jschardet 4 names the Windows supersets; keep the encodings Vacha lists
+	'cp932': 'shiftjis',
+	'cp949': 'euckr'
 };
 
 function normalizeEncoding(encodingName: string): string {

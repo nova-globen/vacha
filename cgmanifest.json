@@ -6,7 +6,7 @@
 				"git": {
 					"name": "chromium",
 					"repositoryUrl": "https://chromium.googlesource.com/chromium/src",
-					"commitHash": "21c21077f4937668031f80089a90618b7e1fe779"
+					"commitHash": "f8ec2e9b4054b80e455132faba2ce1a3548be61b"
 				}
 			},
 			"licenseDetail": [
@@ -40,7 +40,7 @@
 				"SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
 			],
 			"isOnlyProductionDependency": true,
-			"version": "148.0.7778.271"
+			"version": "156.0.8078.109"
 		},
 		{
 			"component": {
@@ -516,12 +516,12 @@
 				"git": {
 					"name": "nodejs",
 					"repositoryUrl": "https://github.com/nodejs/node",
-					"commitHash": "413e874773eef1e27a8397ddc949dbbe19cadb31",
-					"tag": "24.17.0"
+					"commitHash": "e63cab040c09d43ceef8cb35508c40044614e906",
+					"tag": "24.22.3"
 				}
 			},
 			"isOnlyProductionDependency": true,
-			"version": "24.17.0"
+			"version": "24.22.3"
 		},
 		{
 			"component": {
@@ -529,13 +529,13 @@
 				"git": {
 					"name": "electron",
 					"repositoryUrl": "https://github.com/electron/electron",
-					"commitHash": "f2ca3adc46c3591ae6cc0b4f72644e3390d41f34",
-					"tag": "42.11.18"
+					"commitHash": "432a0b266147fa71bca3bbc1300746c9ace2340b",
+					"tag": "45.5.0"
 				}
 			},
 			"isOnlyProductionDependency": true,
 			"license": "MIT",
-			"version": "42.11.18"
+			"version": "45.5.0"
 		},
 		{
 			"component": {

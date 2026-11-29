@@ -70,7 +70,8 @@ const src = path.join(REPO_ROOT, out);
 const baseUrl = pathToFileURL(src);
 
 //@ts-ignore
-const requiredNodeVersion = semver.parse(/^target="(.*)"$/m.exec(fs.readFileSync(path.join(REPO_ROOT, 'remote', '.npmrc'), 'utf8'))[1]);
+// Vacha: remote/ (the server) is gone; .nvmrc names the Node version the build uses
+const requiredNodeVersion = semver.parse(fs.readFileSync(path.join(REPO_ROOT, '.nvmrc'), 'utf8').trim());
 const currentNodeVersion = semver.parse(process.version);
 //@ts-ignore
 if (currentNodeVersion?.major < requiredNodeVersion?.major) {

@@ -10,7 +10,7 @@ import { alert } from '../../../../base/browser/ui/aria/aria.js';
 import { IAction } from '../../../../base/common/actions.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { KeyCode } from '../../../../base/common/keyCodes.js';
-import { Disposable, DisposableStore, IDisposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, DisposableStore, IDisposable, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import * as marked from '../../../../base/common/marked/marked.js';
 import { Schemas } from '../../../../base/common/network.js';
 import { isMacintosh, isWindows } from '../../../../base/common/platform.js';
@@ -66,6 +66,7 @@ interface ICodeBlock {
 }
 
 export class AccessibleView extends Disposable {
+	private readonly _showDisposables = this._register(new MutableDisposable<DisposableStore>());
 	private _editorWidget: CodeEditorWidget;
 
 	private _accessiblityHelpIsShown: IContextKey<boolean>;
@@ -287,7 +288,13 @@ export class AccessibleView extends Disposable {
 		if (!provider) {
 			return;
 		}
-		provider.onOpen?.();
+		// Upstream CVE-2026-69370 port: what onOpen returns lives as long as this showing of the view
+		const showDisposables = new DisposableStore();
+		this._showDisposables.value = showDisposables;
+		const onOpenDisposable = provider.onOpen?.();
+		if (onOpenDisposable) {
+			showDisposables.add(onOpenDisposable);
+		}
 		const delegate: IContextViewDelegate = {
 			getAnchor: () => { return { x: (getActiveWindow().innerWidth / 2) - ((Math.min(this._layoutService.activeContainerDimension.width * DIMENSIONS.WIDTH_RATIO, DIMENSIONS.MAX_WIDTH)) / 2), y: this._layoutService.activeContainerOffset.quickPickTop }; },
 			render: (container) => {
@@ -296,6 +303,7 @@ export class AccessibleView extends Disposable {
 				return this._render(provider, container, showAccessibleViewHelp);
 			},
 			onHide: () => {
+				showDisposables.dispose();
 				if (!showAccessibleViewHelp) {
 					this._updateLastProvider();
 					// Save cursor position before disposing so it can be restored on reopen
@@ -842,6 +850,9 @@ export class AccessibleView extends Disposable {
 		}
 		if (toolbarHint) {
 			hint += ' - ' + toolbarHint + '\n';
+		}
+		if (this._currentProvider?.id === AccessibleViewProviderId.Notification) {
+			hint += ' - ' + localize('notificationLinks', "If a notification contains links, they are available in the toolbar. Use Left and Right Arrow to find a link and Enter to open it.") + '\n';
 		}
 		if (chatHints) {
 			hint += chatHints;

@@ -6,7 +6,7 @@
     "@azure/core-auth": "^1.9.0",
     "@azure/cosmos": "^4",
     "@azure/identity": "^4.13.1",
-    "@azure/msal-node": "^5.2.2",
+    "@azure/msal-node": "^7.2.3",
     "@azure/storage-blob": "^12.25.0",
     "@electron/get": "^2.0.0",
     "@electron/osx-sign": "^2.0.0",
@@ -26,7 +26,6 @@
     "@types/gulp-rename": "^0.0.33",
     "@types/gulp-replace": "^0.0.31",
     "@types/gulp-sort": "^2.0.4",
-    "@types/gulp-sourcemaps": "^0.0.32",
     "@types/jws": "^3.2.10",
     "@types/lazy.js": "^0.5.9",
     "@types/mime": "0.0.29",
@@ -43,12 +42,11 @@
     "@types/xml2js": "0.0.33",
     "@vscode/iconv-lite-umd": "0.7.1",
     "@vscode/ripgrep-universal": "^1.18.0",
-    "@vscode/vsce": "3.6.1",
+    "@vscode/vsce": "4.1.1",
     "ansi-colors": "^3.2.3",
     "byline": "^5.0.0",
     "debug": "^4.3.2",
     "esbuild": "0.27.2",
-    "extract-zip": "^2.0.1",
     "gulp-merge-json": "^2.1.1",
     "gulp-sort": "^2.0.0",
     "jsonc-parser": "^2.3.0",
@@ -79,6 +77,16 @@
     "path-scurry": {
       "lru-cache": "11.2.1"
     },
-    "yauzl": "^3.3.1"
+    "yauzl": "^3.3.1",
+    "glob@>=9 <14.0.2": "^14.0.6",
+    "minimatch@>=7 <11.0.1": "^11.0.9"
+  },
+  "allowScripts": {
+    "esbuild@0.27.2": true,
+    "@vscode/vsce-sign": false,
+    "tree-sitter": false,
+    "tree-sitter-javascript": false,
+    "tree-sitter-typescript": false,
+    "fsevents": false
   }
 }

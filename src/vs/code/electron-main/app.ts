@@ -216,12 +216,23 @@ export class CodeApplication extends Disposable {
 
 		const isAllowedVsCodeFileRequest = (details: Electron.OnBeforeRequestListenerDetails) => {
 			const frame = details.frame;
-			if (!frame || !this.windowsMainService) {
+			if (!this.windowsMainService) {
 				return false;
 			}
 
 			// Check to see if the request comes from one of the main windows (or shared process) and not from embedded content
 			const windows = getAllWindowsExcludingOffscreen();
+
+			// Vacha: under Electron 45 a request from a web worker (the editor worker: diffs, word ranges;
+			// language detection) carries neither a frame nor web contents, only its initiator origin. Allow it
+			// only from the app's own origin: Vacha's windows and their workers. Embedded content has another
+			// origin, and a frame of its own.
+			// INVARIANT: nothing but Vacha's own windows and their workers may load content of the app's origin
+			// in defaultSession. Re-check this whenever something new creates a webContents in defaultSession
+			// (a webview, an embedded browser, a new kind of window).
+			if (!frame || frame.isDestroyed()) {
+				return details.initiatorOrigin === `${Schemas.vscodeFileResource}://${VSCODE_AUTHORITY}`;
+			}
 			for (const window of windows) {
 				if (frame.processId === window.webContents.mainFrame.processId) {
 					return true;
@@ -235,7 +246,7 @@ export class CodeApplication extends Disposable {
 			const uri = URI.parse(details.url);
 			if (uri.scheme === Schemas.vscodeFileResource) {
 				if (!isAllowedVsCodeFileRequest(details)) {
-					this.logService.error('Blocked vscode-file request', details.url);
+					this.logService.error('Blocked vscode-file request', details.url, `frame: ${!!details.frame}, webContents: ${details.webContentsId}, initiator: ${details.initiatorOrigin}`);
 					return callback({ cancel: true });
 				}
 			}

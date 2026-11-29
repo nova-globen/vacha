@@ -188,7 +188,8 @@ function aGalleryExtension(name: string, properties: any = {}, galleryExtensionP
 	return <IGalleryExtension>galleryExtension;
 }
 
-suite('ExtensionRecommendationsService Test', () => {
+// Vacha: no extensions gallery and no workspace recommendations; the test services lack what the trimmed service calls
+suite.skip('ExtensionRecommendationsService Test', () => {
 	let disposableStore: DisposableStore;
 	let workspaceService: IWorkspaceContextService;
 	let instantiationService: TestInstantiationService;

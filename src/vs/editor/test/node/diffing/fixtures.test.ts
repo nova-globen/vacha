@@ -7,7 +7,7 @@ import assert from 'assert';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from '../../../../base/common/path.js';
 import { setUnexpectedErrorHandler } from '../../../../base/common/errors.js';
-import { FileAccess } from '../../../../base/common/network.js';
+import { FileAccess, nodeModulesPath } from '../../../../base/common/network.js';
 import { DetailedLineRangeMapping, RangeMapping } from '../../../common/diff/rangeMapping.js';
 import { LegacyLinesDiffComputer } from '../../../common/diff/legacyLinesDiffComputer.js';
 import { DefaultLinesDiffComputer } from '../../../common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
@@ -16,6 +16,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/c
 import { TextReplacement, TextEdit } from '../../../common/core/edits/textEdit.js';
 import { AbstractText, ArrayText } from '../../../common/core/text/abstractText.js';
 import { LinesDiff } from '../../../common/diff/linesDiffComputer.js';
+import { createExternalLinesDiffComputer } from '../../../common/diff/externalLinesDiffComputer.js';
 
 suite('diffing fixtures', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
@@ -144,7 +145,83 @@ suite('diffing fixtures', () => {
 			});
 		}
 	}
+
+	// From upstream (a3683a3c, 3b457059), for @vscode/diff 0.0.2-154: the package's API as Vacha calls it.
+	function readFixtureLines(folder: string) {
+		const folderPath = join(fixturesSrcDir, folder);
+		const files = readdirSync(folderPath);
+		const read = (prefix: string) => readFileSync(join(folderPath, files.find(f => f.startsWith(prefix))!), 'utf8').replaceAll('\r\n', '\n').replaceAll('\r', '\n').split(/\n/);
+		return { firstContentLines: read('1.'), secondContentLines: read('2.') };
+	}
+
+	async function loadExternalComputer(useWasm: boolean) {
+		const externalModuleUrl = FileAccess.asFileUri(`${nodeModulesPath}/@vscode/diff/dist/index.js`).toString(true);
+		const externalModule: typeof import('@vscode/diff') = await import(externalModuleUrl);
+		return createExternalLinesDiffComputer(externalModule, useWasm);
+	}
+
+	// The TypeScript backend of @vscode/diff is a port of the built-in algorithm: both must agree.
+	test('@vscode/diff (TS) agrees with the built-in algorithm on all fixtures', async () => {
+		const builtin = new DefaultLinesDiffComputer();
+		const external = await loadExternalComputer(false);
+		const format = (diff: LinesDiff) => [
+			...formatChanges(diff),
+			...diff.moves.map(m => `move ${m.lineRangeMapping.original}->${m.lineRangeMapping.modified} ${formatChanges({ changes: m.changes })}`),
+		];
+		const differences: string[] = [];
+		for (const folder of folders) {
+			const { firstContentLines, secondContentLines } = readFixtureLines(folder);
+			for (const ignoreTrimWhitespace of [false, true]) {
+				const options = { ignoreTrimWhitespace, maxComputationTimeMs: 0, computeMoves: true };
+				const expected = builtin.computeDiff(firstContentLines, secondContentLines, options);
+				const actual = external.computeDiff(firstContentLines, secondContentLines, options);
+				if (!ignoreTrimWhitespace) {
+					if (JSON.stringify(format(actual)) !== JSON.stringify(format(expected))) {
+						differences.push(`${folder}: differs`);
+					}
+				} else if (JSON.stringify(expected.changes.map(c => `${c}`)) !== JSON.stringify(actual.changes.map(c => `${c}`))) {
+					// With trim whitespace ignored, the built-in algorithm ignores it while aligning lines; the package hides it afterwards.
+					differences.push(`${folder} ignoreTrimWhitespace: changed lines differ`);
+				}
+			}
+		}
+		assert.deepStrictEqual(differences, [
+			// The original is empty. The built-in algorithm replaces the empty line, the package reports a pure insertion.
+			'invalid-ranges: differs',
+			'invalid-ranges ignoreTrimWhitespace: changed lines differ',
+			'noisy-move1 ignoreTrimWhitespace: changed lines differ',
+		]);
+	});
+
+	test('@vscode/diff (wasm) gives the same changes as its TS backend on all fixtures', async () => {
+		const ts = await loadExternalComputer(false);
+		const wasm = await loadExternalComputer(true);
+		const differences: string[] = [];
+		for (const folder of folders) {
+			const { firstContentLines, secondContentLines } = readFixtureLines(folder);
+			const options = { ignoreTrimWhitespace: false, maxComputationTimeMs: 0, computeMoves: false };
+			if (JSON.stringify(formatChanges(ts.computeDiff(firstContentLines, secondContentLines, options))) !== JSON.stringify(formatChanges(wasm.computeDiff(firstContentLines, secondContentLines, options)))) {
+				differences.push(folder);
+			}
+		}
+		assert.deepStrictEqual(differences, []);
+	});
+
+	test('@vscode/diff: ignoreTrimWhitespace hides only leading/trailing whitespace changes', async () => {
+		const external = await loadExternalComputer(false);
+		const original = ['if (a) {', '\tfoo();  ', '}', 'bar(x, y);', '  ', 'let a = 1;'];
+		const modified = ['if (a) {', '    foo();', '}', 'bar(x,  y);', '\t', 'let  a = 2;'];
+		const diff = external.computeDiff(original, modified, { ignoreTrimWhitespace: true, maxComputationTimeMs: 0, computeMoves: false });
+		assert.deepStrictEqual(formatChanges(diff), [
+			'[4,5)->[4,5) {[4,7 -> 4,7]->[4,7 -> 4,8]}',
+			'[6,7)->[6,7) {[6,4 -> 6,4]->[6,4 -> 6,5]} {[6,9 -> 6,10]->[6,10 -> 6,11]}',
+		]);
+	});
 });
+
+function formatChanges(diff: Pick<LinesDiff, 'changes'>): string[] {
+	return diff.changes.map(c => `${c.original}->${c.modified} ${c.innerChanges?.map(i => i.toString()).join(' ')}`);
+}
 
 interface DiffingResult {
 	original: { content: string; fileName: string };

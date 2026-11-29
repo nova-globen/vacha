@@ -13,5 +13,8 @@
     "@playwright/test": "^1.61.1",
     "@types/node": "24.x",
     "typescript": "^5.8.0"
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }

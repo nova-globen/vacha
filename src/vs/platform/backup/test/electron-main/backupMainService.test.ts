@@ -168,7 +168,8 @@ flakySuite('BackupMainService', () => {
 		return Promises.rm(testDir);
 	});
 
-	test('service validates backup workspaces on startup and cleans up (folder workspaces)', async function () {
+	// Vacha: folders and multi-root workspaces cannot be opened, so their backups are not kept (backupMainService.ts)
+	test.skip('service validates backup workspaces on startup and cleans up (folder workspaces)', async function () {
 
 		// 1) backup workspace path does not exist
 		service.registerFolderBackup(toFolderBackupInfo(fooFile));
@@ -213,7 +214,8 @@ flakySuite('BackupMainService', () => {
 		assert.strictEqual(service.getEmptyWindowBackups().length, 1);
 	});
 
-	test('service validates backup workspaces on startup and cleans up (root workspaces)', async function () {
+	// Vacha: folders and multi-root workspaces cannot be opened, so their backups are not kept (backupMainService.ts)
+	test.skip('service validates backup workspaces on startup and cleans up (root workspaces)', async function () {
 
 		// 1) backup workspace path does not exist
 		service.registerWorkspaceBackup(toWorkspaceBackupInfo(fooFile.fsPath));
@@ -432,7 +434,8 @@ flakySuite('BackupMainService', () => {
 	});
 
 	suite('dedupeFolderWorkspaces', () => {
-		test('should ignore duplicates (folder workspace)', async () => {
+		// Vacha: folders and multi-root workspaces cannot be opened, so their backups are not kept (backupMainService.ts)
+		test.skip('should ignore duplicates (folder workspace)', async () => {
 
 			await ensureFolderExists(existingTestFolder1);
 
@@ -448,7 +451,8 @@ flakySuite('BackupMainService', () => {
 			assert.deepStrictEqual(json.folders, [{ folderUri: existingTestFolder1.toString() }]);
 		});
 
-		test('should ignore duplicates on Windows and Mac (folder workspace)', async () => {
+		// Vacha: folders and multi-root workspaces cannot be opened, so their backups are not kept (backupMainService.ts)
+		test.skip('should ignore duplicates on Windows and Mac (folder workspace)', async () => {
 
 			await ensureFolderExists(existingTestFolder1);
 
@@ -463,7 +467,8 @@ flakySuite('BackupMainService', () => {
 			assert.deepStrictEqual(json.folders, [{ folderUri: existingTestFolder1.toString() }]);
 		});
 
-		test('should ignore duplicates on Windows and Mac (root workspace)', async () => {
+		// Vacha: folders and multi-root workspaces cannot be opened, so their backups are not kept (backupMainService.ts)
+		test.skip('should ignore duplicates on Windows and Mac (root workspace)', async () => {
 			const workspacePath = path.join(testDir, 'Foo.code-workspace');
 			const workspacePath1 = path.join(testDir, 'FOO.code-workspace');
 			const workspacePath2 = path.join(testDir, 'foo.code-workspace');

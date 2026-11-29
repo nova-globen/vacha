@@ -593,7 +593,7 @@ export default function createSuite(params: Params) {
 	});
 
 	test('readStream - autoguessEncoding (candidateGuessEncodings)', async () => {
-		// This file is determined to be Windows-1252 unless candidateDetectEncoding is set.
+		// jschardet 3 read this file as Windows-1252 unless candidateDetectEncoding was set; jschardet 4 reads Shift JIS either way.
 		const resource = URI.file(join(testDir, 'some.shiftjis.1.txt'));
 
 		const result = await service.readStream(resource, { autoGuessEncoding: true, candidateGuessEncodings: ['utf-8', 'shiftjis', 'euc-jp'] });

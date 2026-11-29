@@ -8,12 +8,54 @@
 import fs from 'fs';
 import path from 'path';
 import debug from 'debug';
-import extract from 'extract-zip';
+import yauzl from 'yauzl';
 import { downloadArtifact } from '@electron/get';
 
 const root = path.dirname(path.dirname(import.meta.dirname));
 
 const d = debug('libcxx-fetcher');
+
+// Vacha: extract-zip has an unfixed symlink path-traversal advisory and no maintainer;
+// unpack with yauzl, refusing entries that are links or would land outside dir.
+function extract(zipPath: string, options: { dir: string }): Promise<void> {
+	const dir = path.resolve(options.dir);
+	return new Promise((resolve, reject) => {
+		yauzl.open(zipPath, { lazyEntries: true }, (err, zip) => {
+			if (err || !zip) {
+				return reject(err);
+			}
+			zip.on('error', reject);
+			zip.on('end', () => resolve());
+			zip.on('entry', (entry: yauzl.Entry) => {
+				const target = path.resolve(dir, entry.fileName);
+				if (target !== dir && !target.startsWith(dir + path.sep)) {
+					zip.close();
+					return reject(new Error(`${entry.fileName} would unpack outside ${dir}`));
+				}
+				const mode = (entry.externalFileAttributes >>> 16) & 0o170000;
+				if (mode === 0o120000) {
+					zip.close();
+					return reject(new Error(`${entry.fileName} is a symbolic link`));
+				}
+				if (/\/$/.test(entry.fileName)) {
+					fs.mkdirSync(target, { recursive: true });
+					return zip.readEntry();
+				}
+				fs.mkdirSync(path.dirname(target), { recursive: true });
+				zip.openReadStream(entry, (err, stream) => {
+					if (err || !stream) {
+						return reject(err);
+					}
+					const out = fs.createWriteStream(target);
+					out.on('error', reject);
+					out.on('close', () => zip.readEntry());
+					stream.pipe(out);
+				});
+			});
+			zip.readEntry();
+		});
+	});
+}
 
 export async function downloadLibcxxHeaders(outDir: string, electronVersion: string, lib_name: string): Promise<void> {
 	if (await fs.existsSync(path.resolve(outDir, 'include'))) {
